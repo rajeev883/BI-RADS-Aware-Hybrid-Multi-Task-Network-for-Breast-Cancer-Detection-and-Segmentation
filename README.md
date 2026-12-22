@@ -17,6 +17,8 @@ Breast tissue density frequently masks malignant lesions on mammograms. MTBIRADS
 
 ## 2. Key Results
 
+> **These results are superseded. Do not cite them.** They come from the first notebook, which split by image rather than by patient and chose checkpoints and thresholds on the images it reported. Section 2a describes the corrected pipeline. New results are pending.
+
 | Setting | AUC-ROC | Sensitivity | Specificity | Dice | IoU |
 |---|---|---|---|---|---|
 | Single-split (A5, INbreast) | 0.9040 | 0.9500 | 0.7619 | 0.3628 | 0.3234 |
@@ -25,6 +27,31 @@ Breast tissue density frequently masks malignant lesions on mammograms. MTBIRADS
 | External — CBIS-DDSM (fine-tuned) | 0.7449 | 0.7029 | 0.6542 | 0.3674 | 0.2891 |
 
 Full ablation study, statistical tests, and discussion are in the paper (`docs/`).
+
+## 2a. Corrected pipeline
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rajeev883/bi-rads-aware-hybrid-multi-task-network-for-breast-cancer-detection-and-segmentation/blob/claude/project-thread-mruqyg/MTBIRADSNet_corrected.ipynb)
+
+`MTBIRADSNet_corrected.ipynb` runs the code in `mtbirads/`. It writes to a new Drive folder and leaves earlier outputs alone.
+
+| Topic | First notebook | Corrected pipeline |
+|---|---|---|
+| INbreast split | By image | By patient, using the identifier in the DICOM file name. Saved in `splits.csv` |
+| Checkpoint and thresholds | Chosen on the reported images | Chosen on separate patients. Each test fold is scored once |
+| Spreadsheet rows without an image | Loaded an unrelated mammogram | Dropped and listed |
+| Loss weights | Never updated | Trained by the optimiser |
+| MixUp | Images and malignancy label only | Images, masks, density, view and descriptor labels |
+| Density | Also given to A1, A2 and A3 | Given only to A4 and A5 |
+| Ablation recipe | A5 trained longer, with MixUp and clipping | One recipe, one split and the same seeds for all variants |
+| Metadata input | Density, view and three constants | View only |
+| Descriptor heads | Seven, with blank cells ignored | Only columns that have labels. A blank cell means the finding is absent |
+| CBIS-DDSM masks | Percentile scaling could erase small lesions; crop and mask could be swapped | Mask identified by content, no percentile scaling |
+| CBIS-DDSM samples | One per abnormality | One per mammogram. Patients in both official sets are removed from training |
+| Dice and IoU | Empty prediction on a lesion-free image scored 1.0 | Lesion-containing images only. Flagged lesion-free images are reported separately |
+| HD95 | All mask pixels, missed lesions skipped | Lesion borders. A missed lesion scores the image diagonal |
+| Statistics | Wilcoxon test on five folds against one number | Patient bootstrap intervals and paired comparisons with Holm correction |
+
+Tests run on synthetic data: `pip install -r requirements-colab.txt pytest openpyxl && pytest tests`.
 
 ## 3. Repository Structure
 
