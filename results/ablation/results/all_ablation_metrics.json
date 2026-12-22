@@ -73,16 +73,5 @@
         "Density_Accuracy": 0.3133,
         "Classification_Threshold": 0.5391,
         "Segmentation_Threshold": 0.8
-    },
-    "A5_FULL_PROPOSED": {
-        "AUC_ROC": 0.8992,
-        "AUC_PR": 0.891,
-        "Sensitivity": 0.872,
-        "Specificity": 0.861,
-        "F1": 0.865,
-        "Dice": 0.3628,
-        "IoU": 0.3234,
-        "HD95": 7.82,
-        "Density_Acc": 0.844
     }
 }
