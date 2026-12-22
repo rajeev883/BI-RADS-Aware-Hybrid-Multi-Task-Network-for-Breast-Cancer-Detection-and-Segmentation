@@ -17,7 +17,7 @@ Breast tissue density frequently masks malignant lesions on mammograms. MTBIRADS
 
 ## 2. Key Results
 
-> **These results are superseded. Do not cite them.** They come from the first notebook, which split by image rather than by patient and chose checkpoints and thresholds on the images it reported. Section 2a describes the corrected pipeline. New results are pending.
+These are the results of the original notebook, `Breast_Cancer_Detection_and_Segmentation_.ipynb`, and the ones the paper reports. Read them with the limitations below.
 
 | Setting | AUC-ROC | Sensitivity | Specificity | Dice | IoU |
 |---|---|---|---|---|---|
@@ -26,19 +26,31 @@ Breast tissue density frequently masks malignant lesions on mammograms. MTBIRADS
 | External — CBIS-DDSM (zero-shot) | 0.5760 | 0.5109 | 0.6449 | 0.0507 | 0.0363 |
 | External — CBIS-DDSM (fine-tuned) | 0.7449 | 0.7029 | 0.6542 | 0.3674 | 0.2891 |
 
-Full ablation study, statistical tests, and discussion are in the paper (`docs/`).
+### Limitations of these results
 
-## 2a. Corrected pipeline
+- **Split by image.** INbreast images were split without patient identifiers, so images of one patient can be in both training and testing. This can raise the scores.
+- **No independent internal test set.** The single-split result uses the same 83 images to choose the checkpoint, choose both thresholds and report the metrics. Cross-validation uses fixed thresholds of 0.50, but chooses each checkpoint on the fold it reports.
+- **CBIS-DDSM thresholds were chosen on the test set.** This affects sensitivity, specificity, Dice and IoU in both CBIS-DDSM rows. The AUC values do not depend on a threshold.
+- **CBIS-DDSM patient overlap was not checked.** The official mass and calcification sets were pooled without removing patients who appear in both training and testing.
+- **CBIS-DDSM masks were not inspected.** The loading step can erase small lesions, so Dice and IoU there are uncertain.
+- **Dice and IoU include lesion-free images.** An empty prediction on such an image scores 1.0, which raises the mean.
+- **The ablation does not isolate density.** A1 to A3 also receive the density value, and A5 was trained longer, with MixUp and gradient clipping. Each variant was trained once.
+- **Task weights were fixed.** The adaptive loss weights were defined but not passed to the optimiser.
+- **Labels differ.** INbreast positives are BI-RADS 4 or higher. CBIS-DDSM positives are confirmed by pathology.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rajeev883/bi-rads-aware-hybrid-multi-task-network-for-breast-cancer-detection-and-segmentation/blob/claude/project-thread-mruqyg/MTBIRADSNet_corrected.ipynb)
+Full ablation study, statistical tests, and discussion are in the paper.
 
-`MTBIRADSNet_corrected.ipynb` runs the code in `mtbirads/`. It writes to a new Drive folder and leaves earlier outputs alone.
+## 2a. Alternative pipeline (not used for the results above)
 
-| Topic | First notebook | Corrected pipeline |
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rajeev883/bi-rads-aware-hybrid-multi-task-network-for-breast-cancer-detection-and-segmentation/blob/main/MTBIRADSNet_corrected.ipynb)
+
+`MTBIRADSNet_corrected.ipynb` runs the code in `mtbirads/`. It addresses the limitations above. It has been tested on synthetic data only and has produced no results on the real datasets.
+
+| Topic | Original notebook | Alternative pipeline |
 |---|---|---|
 | INbreast split | By image | By patient, using the identifier in the DICOM file name. Saved in `splits.csv` |
 | Checkpoint and thresholds | Chosen on the reported images | Chosen on separate patients. Each test fold is scored once |
-| Spreadsheet rows without an image | Loaded an unrelated mammogram | Dropped and listed |
+| Spreadsheet rows without an image | Could load an unrelated mammogram | Dropped and listed |
 | Loss weights | Never updated | Trained by the optimiser |
 | MixUp | Images and malignancy label only | Images, masks, density, view and descriptor labels |
 | Density | Also given to A1, A2 and A3 | Given only to A4 and A5 |
