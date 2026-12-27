@@ -1,5 +1,6 @@
 """Gradio demo for MTBIRADSNet. Research use only."""
 import os
+import traceback
 
 import cv2
 import gradio as gr
@@ -24,14 +25,27 @@ MODEL_ID = os.environ.get("MODEL_ID") or (
 )
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 model = MTBIRADSNet.from_pretrained(MODEL_ID, device=DEVICE)
+# Visitors who are not signed in get little GPU time, and one image takes about a second on CPU.
+cpu_model = MTBIRADSNet.from_pretrained(MODEL_ID) if DEVICE == "cuda" else model
 
 DENSITY = [("1 - almost entirely fatty", 1), ("2 - scattered", 2),
            ("3 - heterogeneously dense", 3), ("4 - extremely dense", 4)]
 
 
 @gpu
-def run_model(image, density, view, cls_threshold, seg_threshold):
-    return predict(model, image, density, view, cls_threshold, seg_threshold)
+def run_on_gpu(*args):
+    return predict(model, *args)
+
+
+def run_model(*args):
+    if DEVICE == "cuda":
+        try:
+            return run_on_gpu(*args)
+        except ValueError:
+            raise
+        except Exception as err:  # Usually the visitor's GPU quota.
+            print(f"GPU call failed, using CPU: {type(err).__name__}: {err}")
+    return predict(cpu_model, *args)
 
 
 def draw(result):
@@ -59,8 +73,9 @@ def analyse(path, density, view, cls_threshold, seg_threshold):
         result = run_model(image, density, view, cls_threshold, seg_threshold)
     except ValueError as err:
         raise gr.Error(str(err))
-    except Exception:
-        raise gr.Error("This file could not be processed. Try another DICOM, PNG or JPEG.")
+    except Exception as err:
+        traceback.print_exc()  # Shown in the Space logs.
+        raise gr.Error("Something went wrong while analysing this image. Please try again.") from err
 
     outline, heat = draw(result)
     p = result.probability
