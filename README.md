@@ -1,133 +1,163 @@
-# BI-RADS-Aware Hybrid Multi-Task Network for Breast Cancer Detection and Segmentation
+# MTBIRADSNet: breast cancer detection and lesion segmentation in mammography
 
-**MTBIRADSNet** — a CNN + Vision Transformer hybrid with a BI-RADS density-aware FiLM prior, trained for joint breast-cancer classification and lesion segmentation on full-field digital mammography (FFDM).
+[![tests](https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation/actions/workflows/tests.yml/badge.svg)](https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation/actions/workflows/tests.yml)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 
-> CNN + Transformer Backbone with Multi-Task Heads and BI-RADS Density-Based Prior Regularization
-> Rajeev Ranjan Yadav (22030148) — under the guidance of Dr. Anil Kumar Soni, Guru Ghasidas Vishwavidyalaya (GGU), Bilaspur
+MTBIRADSNet is a PyTorch network that reads a mammogram and does two jobs at once: it classifies the image as suspicious or not, and it outlines the lesion. It combines a CNN, a transformer and the breast density recorded by the radiologist.
 
----
+The project covers the full path from DICOM files to external testing: data preparation, model design, a five-variant ablation study, five-fold cross-validation, and testing on a second dataset from a different imaging technology.
 
-## 1. Overview
+> Research code. Not a medical device and not for clinical use.
 
-Breast tissue density frequently masks malignant lesions on mammograms. MTBIRADSNet addresses this by combining:
-- an **EfficientNet-B4** CNN encoder for local texture,
-- a **Vision Transformer** branch for long-range context,
-- a **BI-RADS density prior module** (Feature-wise Linear Modulation) that conditions the shared features on the ACR breast-density category,
-- a **UNet-style decoder** for pixel-wise lesion segmentation, trained jointly with a classification head.
+## At a glance
 
-## 2. Key Results
+| | |
+|---|---|
+| **Problem** | Dense breast tissue can hide lesions, and most models treat detection and segmentation separately |
+| **Model** | EfficientNet-B4 encoder, U-Net decoder, 4-layer transformer, FiLM density conditioning, gated classifier (32.1 M parameters) |
+| **Data** | INbreast (412 rows, digital) for development; CBIS-DDSM (704 test rows, scanned film) for external testing |
+| **Result** | AUC-ROC 0.8234 ± 0.0338 in cross-validation, 0.5760 on CBIS-DDSM without adaptation, 0.7449 after fine-tuning |
+| **Main finding** | Performance drops sharply on a new dataset, so a single-split score on a small dataset is not enough evidence |
+| **Stack** | PyTorch, segmentation-models-pytorch, Albumentations, pydicom, scikit-learn, pytest, GitHub Actions |
 
-These are the results of the original notebook, `Breast_Cancer_Detection_and_Segmentation_.ipynb`, and the ones the paper reports. Read them with the limitations below.
+## Architecture
 
-| Setting | AUC-ROC | Sensitivity | Specificity | Dice | IoU |
+<img src="results/figures/architecture.png" alt="MTBIRADSNet architecture in seven steps, from the three-channel input to the lesion mask and the suspicion class" width="720">
+
+1. **Input.** Each mammogram becomes three channels: raw, contrast-enhanced (CLAHE) and sharpened.
+2. **Shared encoder and decoder.** EfficientNet-B4 extracts features, and a U-Net decoder turns them into a lesion mask.
+3. **Transformer.** It relates distant regions of the breast that a CNN sees only locally.
+4. **Density conditioning.** Feature-wise linear modulation (FiLM) scales and shifts the features according to the recorded ACR density.
+5. **Gated fusion.** A learned gate weighs the CNN, transformer, descriptor and metadata features before classification.
+
+Training used a multi-task loss (Tversky, boundary-weighted BCE, focal and label-smoothed cross-entropy), AdamW, mixed precision, gradient accumulation, MixUp and class-balanced sampling.
+
+## Results
+
+| Evaluation | AUC-ROC | Sensitivity | Specificity | Dice | IoU |
 |---|---|---|---|---|---|
-| Single-split (A5, INbreast) | 0.9040 | 0.9500 | 0.7619 | 0.3628 | 0.3234 |
-| 5-fold CV (INbreast, mean ± SD) | 0.8234 ± 0.0338 | 0.7614 ± 0.1258 | 0.6429 ± 0.1570 | 0.2007 ± 0.0431 | 0.1720 ± 0.0320 |
-| External — CBIS-DDSM (zero-shot) | 0.5760 | 0.5109 | 0.6449 | 0.0507 | 0.0363 |
-| External — CBIS-DDSM (fine-tuned) | 0.7449 | 0.7029 | 0.6542 | 0.3674 | 0.2891 |
+| INbreast, single development split (83 images) | 0.9040 | 0.9500 | 0.7619 | 0.3628 | 0.3234 |
+| INbreast, 5-fold cross-validation (mean ± SD) | 0.8234 ± 0.0338 | 0.7614 ± 0.1258 | 0.6429 ± 0.1570 | 0.2007 ± 0.0431 | 0.1720 ± 0.0320 |
+| CBIS-DDSM, no adaptation (704 rows) | 0.5760 | 0.5109 | 0.6449 | 0.0507 | 0.0363 |
+| CBIS-DDSM, after fine-tuning (704 rows) | 0.7449 | 0.7029 | 0.6542 | 0.3674 | 0.2891 |
 
-### Limitations of these results
+The cross-validation row is a better guide than the single split, but both are likely to be optimistic. See [Limitations](#limitations).
 
-- **Split by image.** INbreast images were split without patient identifiers, so images of one patient can be in both training and testing. This can raise the scores.
-- **No independent internal test set.** The single-split result uses the same 83 images to choose the checkpoint, choose both thresholds and report the metrics. Cross-validation uses fixed thresholds of 0.50, but chooses each checkpoint on the fold it reports.
-- **CBIS-DDSM thresholds were chosen on the test set.** This affects sensitivity, specificity, Dice and IoU in both CBIS-DDSM rows. The AUC values do not depend on a threshold.
-- **CBIS-DDSM patient overlap was not checked.** The official mass and calcification sets were pooled without removing patients who appear in both training and testing.
-- **CBIS-DDSM masks were not inspected.** The loading step can erase small lesions, so Dice and IoU there are uncertain.
-- **Dice and IoU include lesion-free images.** An empty prediction on such an image scores 1.0, which raises the mean.
-- **The ablation does not isolate density.** A1 to A3 also receive the density value, and A5 was trained longer, with MixUp and gradient clipping. Each variant was trained once.
-- **Task weights were fixed.** The adaptive loss weights were defined but not passed to the optimiser.
-- **Labels differ.** INbreast positives are BI-RADS 4 or higher. CBIS-DDSM positives are confirmed by pathology.
+<img src="results/figures/cbis_ddsm.png" alt="AUC-ROC with confidence intervals and confusion matrices on CBIS-DDSM, before and after fine-tuning" width="760">
 
-Full ablation study, statistical tests, and discussion are in the paper.
+### Ablation study
 
-## 2a. Alternative pipeline (not used for the results above)
+| Variant | Transformer | Descriptor heads | Density branch | AUC-ROC | Dice |
+|---|:-:|:-:|:-:|---|---|
+| A1 | | | | 0.7976 | 0.3272 |
+| A2 | ✓ | | | 0.8187 | 0.2698 |
+| A3 | ✓ | ✓ | | 0.8226 | 0.3138 |
+| A4 | ✓ | | ✓ | 0.8671 | 0.3358 |
+| A5, full model | ✓ | ✓ | ✓ | **0.9040** | **0.3628** |
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rajeev883/bi-rads-aware-hybrid-multi-task-network-for-breast-cancer-detection-and-segmentation/blob/main/MTBIRADSNet_corrected.ipynb)
+The full model scored highest, but the confidence intervals overlap and the 83 images include only 20 positive ones. The study suggests a benefit from combining the parts. It does not prove one.
 
-`MTBIRADSNet_corrected.ipynb` runs the code in `mtbirads/`. It addresses the limitations above. It has been tested on synthetic data only and has produced no results on the real datasets.
+The saved metrics, training histories and more figures are in [`results/`](results/README.md).
 
-| Topic | Original notebook | Alternative pipeline |
-|---|---|---|
-| INbreast split | By image | By patient, using the identifier in the DICOM file name. Saved in `splits.csv` |
-| Checkpoint and thresholds | Chosen on the reported images | Chosen on separate patients. Each test fold is scored once |
-| Spreadsheet rows without an image | Could load an unrelated mammogram | Dropped and listed |
-| Loss weights | Never updated | Trained by the optimiser |
-| MixUp | Images and malignancy label only | Images, masks, density, view and descriptor labels |
-| Density | Also given to A1, A2 and A3 | Given only to A4 and A5 |
-| Ablation recipe | A5 trained longer, with MixUp and clipping | One recipe, one split and the same seeds for all variants |
-| Metadata input | Density, view and three constants | View only |
-| Descriptor heads | Seven, with blank cells ignored | Only columns that have labels. A blank cell means the finding is absent |
-| CBIS-DDSM masks | Percentile scaling could erase small lesions; crop and mask could be swapped | Mask identified by content, no percentile scaling |
-| CBIS-DDSM samples | One per abnormality | One per mammogram. Patients in both official sets are removed from training |
-| Dice and IoU | Empty prediction on a lesion-free image scored 1.0 | Lesion-containing images only. Flagged lesion-free images are reported separately |
-| HD95 | All mask pixels, missed lesions skipped | Lesion borders. A missed lesion scores the image diagonal |
-| Statistics | Wilcoxon test on five folds against one number | Patient bootstrap intervals and paired comparisons with Holm correction |
+## Patient-level pipeline
 
-Tests run on synthetic data: `pip install -r requirements-colab.txt pytest openpyxl && pytest tests`.
+An audit after the experiments found several weaknesses in the evaluation. The `mtbirads/` package is a rewrite that fixes them:
 
-## 3. Repository Structure
+| Weakness in the original experiments | What the package does |
+|---|---|
+| Images were split without patient identifiers | Splits by patient and refuses a split that leaks |
+| Checkpoints and thresholds were chosen on the reported images | Chooses them on separate patients and scores each test fold once |
+| The loss weights were defined but never trained | Passes them to the optimiser |
+| The ablation variants had different training recipes | Uses one recipe, one split and the same seeds for all variants |
+| Dice counted an empty prediction on a lesion-free image as perfect | Scores lesion images only and reports false alarms separately |
+| One mask-loading step could erase small lesions | Identifies masks by content and keeps small lesions |
 
-```
-.
-├── notebooks/
-│   └── Q1PAPER__LATEST_CV_External.ipynb   # end-to-end: data prep, training, ablation, CV, external validation
-├── docs/
-│   └── Paper.docx                        # full write-up
-├── results/
-│   ├── figures/                             # exported PNGs (Fig 1-11 from Appendix B)
-│   └── tables/                              # metrics as CSV (per-fold CV, ablation, external val)
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
+**Status:** the package passes its tests on synthetic DICOM data. It has not been run on the real datasets, so none of the results above come from it.
 
-> **Note:** raw datasets, full checkpoints, and bulk experiment outputs are **not** stored in this repository (see Section 5). Only the notebook, curated result tables/figures, and the paper are version-controlled.
-
-## 4. Setup
+## Quick start
 
 ```bash
-git clone https://github.com/<your-username>/<repo-name>.git
-cd <repo-name>
-pip install -r requirements.txt
+git clone https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation.git
+cd BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation
+pip install -r requirements-dev.txt
+pytest tests        # synthetic data, no download or GPU needed; takes several minutes
 ```
 
-The notebook was developed and run on Google Colab (GPU runtime). To reproduce:
-1. Open `notebooks/Q1PAPER__LATEST_CV_External.ipynb` in Colab.
-2. Mount your Google Drive and update `PROJECT_PATH` in Cell 1 to your own Drive folder.
-3. Follow Section 5 below to obtain the datasets.
+Run the network on a random input:
 
-## 5. Data Access
+```python
+import torch
+from mtbirads.config import Config
+from mtbirads.model import MTBIRADSNet
 
-This project uses two mammography datasets, neither of which is redistributed in this repo due to size and/or licensing:
+cfg = Config(encoder_weights=None)              # "imagenet" downloads the encoder weights
+model = MTBIRADSNet(cfg, aux_heads=["mass", "micros"]).eval()
 
-- **INbreast** (primary training/validation set): request access via the [official INbreast dataset page](http://medicalresearch.inescporto.pt/breastresearch/index.php/Get_INbreast_Database). Place the extracted archive so that `AllDICOMs/`, `AllXML/`, and `INbreast.xls` are discoverable, as expected by Cell 7–9 of the notebook.
-- **CBIS-DDSM** (external validation): publicly available from [The Cancer Imaging Archive (TCIA)](https://www.cancerimagingarchive.net/collection/cbis-ddsm/). Used with the official mass/calcification case-description CSVs to build a strict, non-overlapping 2,864/704 train/test split (see paper, Section 10.2).
+image   = torch.randn(1, 3, 512, 512)           # raw, CLAHE and sharpened channels
+view    = torch.tensor([[1.0]])                 # view metadata
+density = torch.eye(5)[[2]]                     # one-hot ACR category (slot 5 = not recorded)
 
-## 6. Model Checkpoints
+with torch.no_grad():
+    out = model(image, view, density)
 
-Trained weights (`.pth`) are **not** committed to git (GitHub's 100 MB per-file limit and general git-hygiene). Choose one of:
-- Upload checkpoints to a [GitHub Release](https://docs.github.com/en/repositories/releasing-projects-on-github) for this repo and link them here, or
-- Track large files with [Git LFS](https://git-lfs.com/), or
-- Keep them on Google Drive and add a shareable link below.
+print({k: tuple(v.shape) for k, v in out.items()})
+```
 
-| Checkpoint | Description | Link |
-|---|---|---|
-| `best_inbreast.pth` | Best single-split (A5) model | *add your Drive/Release link* |
-| `cbis_ddsm_finetuned.pth` | CBIS-DDSM fine-tuned model | *add your Drive/Release link* |
+This prints the shape of each output: `seg` is the lesion mask, `cls` the suspicion class, `density` the ACR category and `aux` the descriptor heads.
 
-## 7. Citation
+### Notebooks
 
-If you use this code or build on this work, please cite:
+| Notebook | Purpose |
+|---|---|
+| [`original_experiments.ipynb`](notebooks/original_experiments.ipynb) | Produced every result above. It is about 20 MB, so GitHub may not preview it. [Open in Colab](https://colab.research.google.com/github/rajeev883/bi-rads-aware-hybrid-multi-task-network-for-breast-cancer-detection-and-segmentation/blob/main/notebooks/original_experiments.ipynb) |
+| [`patient_level_pipeline.ipynb`](notebooks/patient_level_pipeline.ipynb) | Runs the `mtbirads/` package on the real datasets. [Open in Colab](https://colab.research.google.com/github/rajeev883/bi-rads-aware-hybrid-multi-task-network-for-breast-cancer-detection-and-segmentation/blob/main/notebooks/patient_level_pipeline.ipynb) |
+
+Both expect a Colab GPU and the dataset archives in your Google Drive. The paths are set in the first cells.
+
+## Repository structure
 
 ```
+├── mtbirads/          Python package: data, splits, model, losses, training, metrics, reports
+├── tests/             40 tests on synthetic DICOM data
+├── notebooks/         Original experiments (.ipynb and .py export) and the patient-level pipeline
+├── results/           Saved metrics, training histories and figures
+├── requirements.txt          Original notebook
+├── requirements-colab.txt    Patient-level notebook on Colab
+└── requirements-dev.txt      Package and tests on your own machine
+```
+
+## Data
+
+The datasets are not included. Request or download them from their providers and follow their terms.
+
+- **INbreast:** Moreira et al., *Academic Radiology*, 2012. Request access from the authors.
+- **CBIS-DDSM:** [The Cancer Imaging Archive](https://www.cancerimagingarchive.net/collection/cbis-ddsm/).
+
+Trained weights are not included in this repository.
+
+## Limitations
+
+- **Patient overlap is possible.** INbreast was split by image, so images of one patient can be in both training and testing. This can raise the scores.
+- **There is no independent internal test set.** The 83 development images were also used to choose the checkpoint and both thresholds. In cross-validation, each checkpoint was chosen on the fold it reports.
+- **CBIS-DDSM thresholds were chosen on the test rows.** This affects sensitivity, specificity, Dice and IoU there. It does not affect AUC-ROC.
+- **CBIS-DDSM was not fully checked.** Patients in both the official training and test sets were not removed, and the masks were not inspected. The mask-loading step can erase small lesions.
+- **Dice and IoU include lesion-free images.** An empty prediction on such an image scores 1.0, which raises the mean.
+- **The ablation does not isolate density.** A1 to A3 also received the density value. A5 had a higher epoch limit (80 instead of 50), MixUp and gradient clipping. Each variant was trained once.
+- **Density prediction did not work.** The density head reached an accuracy of 0.3133, below the rate from always guessing the most common class.
+- **The task weights were fixed.** The adaptive loss weights were never passed to the optimiser.
+- **The labels differ.** A positive INbreast image is BI-RADS 4 or higher. A positive CBIS-DDSM case is confirmed by pathology.
+
+## Author
+
+**Rajeev Ranjan Yadav**, Guru Ghasidas Vishwavidyalaya, Bilaspur, India. Supervised by Dr. Anil Kumar Soni.
+GitHub: [@rajeev883](https://github.com/rajeev883)
+
+```bibtex
 @unpublished{yadav_mtbiradsnet,
   author = {Rajeev Ranjan Yadav},
   title  = {BI-RADS-Aware Hybrid Multi-Task Network for Breast Cancer Detection and Segmentation},
-  note   = {Under the guidance of Dr. Anil Kumar Soni, Guru Ghasidas Vishwavidyalaya (GGU), Bilaspur},
+  note   = {Guru Ghasidas Vishwavidyalaya, Bilaspur. Supervised by Dr. Anil Kumar Soni},
   year   = {2026}
 }
 ```
-
-## 8. License
-
-Add a `LICENSE` file (e.g., MIT for code) before making the repo public. Note: dataset licenses (INbreast, CBIS-DDSM) are separate and must be respected independently of your code license.

@@ -1,1 +1,1 @@
-"""Corrected MTBIRADSNet pipeline. See README.md, "Corrected pipeline"."""
+"""Corrected MTBIRADSNet pipeline. See README.md, "Patient-level pipeline"."""

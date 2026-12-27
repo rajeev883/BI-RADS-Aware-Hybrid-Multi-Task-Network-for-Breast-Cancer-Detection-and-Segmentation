@@ -1,0 +1,11 @@
+# Everything needed to run the mtbirads package and its tests outside Colab.
+-r requirements-colab.txt
+torch>=2.1.0
+torchvision>=0.16.0
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+openpyxl
+pytest
