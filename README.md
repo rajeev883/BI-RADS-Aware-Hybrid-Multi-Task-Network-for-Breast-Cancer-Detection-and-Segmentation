@@ -161,3 +161,7 @@ GitHub: [@rajeev883](https://github.com/rajeev883)
   year   = {2026}
 }
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE). It does not cover INbreast or CBIS-DDSM, or mammograms from them shown in the notebooks. Those keep their own terms.
