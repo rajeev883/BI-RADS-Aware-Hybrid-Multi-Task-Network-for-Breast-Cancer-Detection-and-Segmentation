@@ -1,0 +1,8 @@
+torch>=2.8,<2.14
+torchvision
+safetensors>=0.4
+segmentation-models-pytorch==0.6.0
+timm==1.0.32
+opencv-python-headless==5.1.0.95
+numpy>=2
+pydicom==3.0.2
