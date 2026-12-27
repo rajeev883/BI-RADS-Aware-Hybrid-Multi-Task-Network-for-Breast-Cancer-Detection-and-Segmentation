@@ -49,3 +49,7 @@ logs/
 .vscode/
 .idea/
 *.env
+
+# Hugging Face release
+huggingface/build/
+huggingface/*.pth
