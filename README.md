@@ -1,4 +1,4 @@
-# MTBIRADSNet: breast cancer detection and lesion segmentation in mammography
+# MTBIRADSNet: Breast cancer detection and lesion segmentation in mammography
 
 [![tests](https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation/actions/workflows/tests.yml/badge.svg)](https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
