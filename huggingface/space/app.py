@@ -16,11 +16,15 @@ except ImportError:
     def gpu(fn):
         return fn
 
-MODEL_ID = os.environ.get("MODEL_ID", "__HF_USER__/mtbiradsnet")
+HERE = os.path.dirname(os.path.abspath(__file__))
+# A private demo carries its own copy of the weights, because it cannot read a private model page.
+BUNDLED = os.path.join(HERE, "weights")
+MODEL_ID = os.environ.get("MODEL_ID") or (
+    BUNDLED if os.path.isdir(BUNDLED) else "__HF_USER__/mtbiradsnet"
+)
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 model = MTBIRADSNet.from_pretrained(MODEL_ID, device=DEVICE)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 DENSITY = [("1 - almost entirely fatty", 1), ("2 - scattered", 2),
            ("3 - heterogeneously dense", 3), ("4 - extremely dense", 4)]
 

@@ -83,11 +83,17 @@ def main() -> None:
                       commit_message="Publish MTBIRADSNet weights")
     print(f"Model: https://huggingface.co/{model_id}")
 
+    if args.private:
+        weights = space_dir / "weights"
+        weights.mkdir()
+        for name in ("config.json", "model.safetensors"):
+            shutil.copy(model_dir / name, weights)
+
     try:
         api.create_repo(space_id, repo_type="space", space_sdk="gradio",
                         space_hardware=args.hardware, private=args.private, exist_ok=True)
         api.upload_folder(repo_id=space_id, repo_type="space", folder_path=space_dir,
-                          commit_message="Publish MTBIRADSNet demo")
+                          delete_patterns="weights/*", commit_message="Publish MTBIRADSNet demo")
     except HfHubHTTPError as err:
         sys.exit(f"The model is published, but the demo was refused: {err}\n"
                  "Free accounts need a verified email and an age of over 30 days for a "
