@@ -5,6 +5,7 @@
 | `model/` | Model card, inference code and requirements for the model page |
 | `space/` | Gradio demo |
 | `deploy.py` | Converts the checkpoint to safetensors and publishes both |
+| `publish_in_colab.ipynb` | Runs `deploy.py` in Google Colab |
 
 Publish or update both pages, on any machine or in Colab:
 
