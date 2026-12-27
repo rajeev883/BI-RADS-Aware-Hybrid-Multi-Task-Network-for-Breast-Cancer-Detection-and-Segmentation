@@ -3,6 +3,9 @@
 [![tests](https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation/actions/workflows/tests.yml/badge.svg)](https://github.com/rajeev883/BI-RADS-Aware-Hybrid-Multi-Task-Network-for-Breast-Cancer-Detection-and-Segmentation/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
+[![License: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE)
+
+**[Try the live demo](https://huggingface.co/spaces/rajeev4300/mtbiradsnet-demo)** · **[Model and weights on Hugging Face](https://huggingface.co/rajeev4300/mtbiradsnet)**
 
 MTBIRADSNet is a PyTorch network that reads a mammogram and does two jobs at once: it classifies the image as suspicious or not, and it outlines the lesion. It combines a CNN, a transformer and the breast density recorded by the radiologist.
 
@@ -134,7 +137,9 @@ The datasets are not included. Request or download them from their providers and
 - **INbreast:** Moreira et al., *Academic Radiology*, 2012. Request access from the authors.
 - **CBIS-DDSM:** [The Cancer Imaging Archive](https://www.cancerimagingarchive.net/collection/cbis-ddsm/).
 
-Trained weights are not included in this repository.
+## Trained model
+
+The full model (A5) is on [Hugging Face](https://huggingface.co/rajeev4300/mtbiradsnet), with inference code and a model card. You can also upload a mammogram in the [demo](https://huggingface.co/spaces/rajeev4300/mtbiradsnet-demo). These are the original weights, so they use the network from the original notebook and do not load into `mtbirads/`. On images from another source, this model is close to chance (AUC-ROC 0.5760).
 
 ## Limitations
 
@@ -164,4 +169,4 @@ GitHub: [@rajeev883](https://github.com/rajeev883)
 
 ## License
 
-The code is released under the [MIT License](LICENSE). It does not cover INbreast or CBIS-DDSM, or mammograms from them shown in the notebooks. Those keep their own terms.
+The code is released under the [MIT License](LICENSE). The trained weights are for [research use only](https://huggingface.co/rajeev4300/mtbiradsnet/blob/main/LICENSE.md). The MIT License does not cover INbreast or CBIS-DDSM, or mammograms from them shown in the notebooks. Those keep their own terms.
