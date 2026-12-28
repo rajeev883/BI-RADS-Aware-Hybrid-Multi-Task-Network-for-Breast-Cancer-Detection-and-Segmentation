@@ -134,8 +134,8 @@ Both expect a Colab GPU and the dataset archives in your Google Drive. The paths
 
 The datasets are not included. Request or download them from their providers and follow their terms.
 
-- **INbreast:** Moreira et al., *Academic Radiology*, 2012. Request access from the authors.
-- **CBIS-DDSM:** [The Cancer Imaging Archive](https://www.cancerimagingarchive.net/collection/cbis-ddsm/).
+- **INbreast:**https://www.kaggle.com/datasets/ramanathansp20/inbreast-dataset/data.
+- **CBIS-DDSM:** https://www.kaggle.com/datasets/awsaf49/cbis-ddsm-breast-cancer-image-dataset.
 
 ## Trained model
 
